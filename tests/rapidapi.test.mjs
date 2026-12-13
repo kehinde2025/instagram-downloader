@@ -93,6 +93,28 @@ test('sends the RapidAPI key/host headers and the instagram url as a query param
   assert.equal(result.type, 'image');
 });
 
+test('tolerates trailing whitespace/newlines in RAPIDAPI_KEY/RAPIDAPI_HOST (a common env-var paste mistake)', async () => {
+  process.env.RAPIDAPI_KEY = 'test-key\n';
+  process.env.RAPIDAPI_HOST = ' instagram-reels-stories-downloader-api.p.rapidapi.com \n';
+
+  let seenUrl, seenHeaders;
+  global.fetch = async (url, init) => {
+    seenUrl = url;
+    seenHeaders = init.headers;
+    return jsonResponse({
+      data: [{ type: 'image', url: 'https://scontent.cdninstagram.com/photo.jpg' }],
+    });
+  };
+
+  const result = await resolveViaRapidApi('https://www.instagram.com/p/TEST123/');
+  assert.equal(result.type, 'image');
+  assert.ok(
+    seenUrl.startsWith('https://instagram-reels-stories-downloader-api.p.rapidapi.com/convert?'),
+    `unexpected URL: ${seenUrl}`
+  );
+  assert.equal(seenHeaders['X-RapidAPI-Key'], 'test-key');
+});
+
 // ---- media type handling -- never assumes "video" by default --------------
 
 test('a single image item (declared type) resolves as type "image"', async () => {
